@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF 요약 AI</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --color-primary: #2563eb;
+      --color-primary-hover: #1d4ed8;
+      --color-primary-light: #dbeafe;
+      --color-primary-border: #93c5fd;
+      --color-bg: #f8fafc;
+      --color-card: #ffffff;
+      --color-text: #1e293b;
+      --color-text-muted: #64748b;
+      --color-border: #e2e8f0;
+      --color-error: #dc2626;
+      --color-error-bg: #fef2f2;
+      --color-error-border: #fca5a5;
+      --color-success: #16a34a;
+      --radius-card: 1rem;
+      --radius-btn: 0.5rem;
+      --shadow-card: 0 1px 3px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.06);
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--color-bg);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo',
+                   'Malgun Gothic', sans-serif;
+      color: var(--color-text);
+      line-height: 1.6;
+    }
+
+    body {
+      padding: 2rem 1rem 4rem;
+    }
+
+    /* ── LAYOUT ── */
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .header-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--color-primary-light);
+      color: var(--color-primary);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+
+    .header h1 {
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      font-weight: 800;
+      color: var(--color-text);
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      margin-bottom: 0.6rem;
+    }
+
+    .header h1 span {
+      color: var(--color-primary);
+    }
+
+    .header p {
+      font-size: 1rem;
+      color: var(--color-text-muted);
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--color-card);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-section {
+      padding: 2rem;
+    }
+
+    .upload-zone {
+      border: 2.5px dashed var(--color-primary-border);
+      border-radius: 0.75rem;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+      position: relative;
+      background: var(--color-bg);
+    }
+
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      background: var(--color-primary-light);
+      border-color: var(--color-primary);
+    }
+
+    .upload-zone.drag-over {
+      transform: scale(1.01);
+    }
+
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon {
+      width: 56px;
+      height: 56px;
+      background: var(--color-primary-light);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1.25rem;
+    }
+
+    .upload-icon svg {
+      width: 28px;
+      height: 28px;
+      color: var(--color-primary);
+    }
+
+    .upload-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--color-text);
+      margin-bottom: 0.4rem;
+    }
+
+    .upload-subtitle {
+      font-size: 0.875rem;
+      color: var(--color-text-muted);
+      margin-bottom: 1.25rem;
+    }
+
+    .upload-btn-label {
+      display: inline-block;
+      background: var(--color-primary);
+      color: #fff;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.55rem 1.4rem;
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      pointer-events: none;
+      transition: background 0.2s;
+    }
+
+    .upload-zone:hover .upload-btn-label,
+    .upload-zone.drag-over .upload-btn-label {
+      background: var(--color-primary-hover);
+    }
+
+    .upload-hint {
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+      margin-top: 1rem;
+    }
+
+    /* ── PROGRESS SECTION ── */
+    .progress-section {
+      padding: 2rem;
+      display: none;
+    }
+
+    .file-info {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      padding: 1rem 1.25rem;
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: 0.625rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .file-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--color-primary-light);
+      border-radius: 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .file-icon svg {
+      width: 22px;
+      height: 22px;
+      color: var(--color-primary);
+    }
+
+    .file-details {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .file-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--color-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-size {
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+      margin-top: 0.1rem;
+    }
+
+    .status-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .status-label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--color-text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .status-label .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid var(--color-primary-light);
+      border-top-color: var(--color-primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    .status-label .spinner.active {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .progress-bar-wrap {
+      height: 8px;
+      background: var(--color-border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--color-primary), #60a5fa);
+      border-radius: 999px;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .progress-text {
+      font-size: 0.78rem;
+      color: var(--color-text-muted);
+    }
+
+    /* ── RESULT SECTION ── */
+    .result-section {
+      padding: 2rem;
+      display: none;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .result-header svg {
+      width: 22px;
+      height: 22px;
+      color: var(--color-success);
+      flex-shrink: 0;
+    }
+
+    .result-header h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .result-body {
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: 0.75rem;
+      padding: 1.5rem 1.75rem;
+      min-height: 6rem;
+      font-size: 0.925rem;
+      line-height: 1.8;
+      color: var(--color-text);
+    }
+
+    /* Markdown rendering styles */
+    .result-body h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--color-primary);
+      margin: 1.25rem 0 0.4rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid var(--color-primary-border);
+    }
+
+    .result-body h2:first-child {
+      margin-top: 0;
+    }
+
+    .result-body h3 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--color-text);
+      margin: 1rem 0 0.3rem;
+    }
+
+    .result-body strong {
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .result-body ul {
+      padding-left: 1.25rem;
+      margin: 0.5rem 0;
+    }
+
+    .result-body ul li {
+      margin-bottom: 0.35rem;
+    }
+
+    .result-body p {
+      margin: 0.5rem 0;
+    }
+
+    .result-body hr {
+      border: none;
+      border-top: 1px solid var(--color-border);
+      margin: 1rem 0;
+    }
+
+    /* streaming cursor */
+    .streaming-cursor::after {
+      content: '|';
+      animation: blink 0.8s step-end infinite;
+      color: var(--color-primary);
+      font-weight: 700;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    .result-actions {
+      margin-top: 1.5rem;
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.6rem 1.4rem;
+      border-radius: var(--radius-btn);
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--color-primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--color-primary-hover);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--color-primary);
+      border: 1.5px solid var(--color-primary-border);
+    }
+
+    .btn-outline:hover {
+      background: var(--color-primary-light);
+    }
+
+    /* ── ERROR ── */
+    .error-block {
+      display: flex;
+      gap: 0.6rem;
+      align-items: flex-start;
+      margin-top: 1.25rem;
+      padding: 1rem 1.25rem;
+      background: var(--color-error-bg);
+      border: 1px solid var(--color-error-border);
+      border-radius: 0.625rem;
+      color: var(--color-error);
+      font-size: 0.875rem;
+    }
+
+    .error-block.hidden {
+      display: none !important;
+    }
+
+    #errorText {
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .file-protocol-banner {
+      background: #fefce8;
+      border: 1px solid #fde047;
+      border-radius: 0.625rem;
+      padding: 0.875rem 1.25rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.85rem;
+      color: #713f12;
+      display: none;
+    }
+
+    .file-protocol-banner code {
+      background: #fef08a;
+      padding: 0.1rem 0.4rem;
+      border-radius: 0.25rem;
+      font-family: monospace;
+      font-size: 0.8rem;
+    }
+
+    .error-block svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
+
+    /* ── DIVIDER ── */
+    .section-divider {
+      height: 1px;
+      background: var(--color-border);
+      margin: 0 2rem;
+    }
+
+    /* ── API KEY SECTION ── */
+    .api-key-section {
+      padding: 1rem 2rem;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-bg);
+    }
+
+    .api-key-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .api-key-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      white-space: nowrap;
+    }
+
+    .api-key-input {
+      flex: 1;
+      font-size: 0.8rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-btn);
+      outline: none;
+      font-family: monospace;
+      background: white;
+    }
+
+    .api-key-input:focus {
+      border-color: var(--color-primary);
+    }
+
+    .api-key-save {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.4rem 0.9rem;
+      background: var(--color-primary);
+      color: white;
+      border: none;
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .api-key-save:hover { background: var(--color-primary-hover); }
+
+    .api-key-status {
+      font-size: 0.75rem;
+      color: var(--color-success);
+      margin-top: 0.3rem;
+      display: none;
+    }
+
+    /* ── API KEY SECTION ── */
+    .api-key-section {
+      padding: 1rem 2rem;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-bg);
+    }
+    .api-key-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .api-key-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      white-space: nowrap;
+    }
+    .api-key-input {
+      flex: 1;
+      font-size: 0.8rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-btn);
+      outline: none;
+      font-family: monospace;
+      background: white;
+    }
+    .api-key-input:focus { border-color: var(--color-primary); }
+    .api-key-save {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.4rem 0.9rem;
+      background: var(--color-primary);
+      color: white;
+      border: none;
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+    }
+    .api-key-save:hover { background: var(--color-primary-hover); }
+    .api-key-status {
+      font-size: 0.75rem;
+      color: var(--color-success);
+      margin-top: 0.25rem;
+      display: none;
+    }
+
+    /* ── FOOTER ── */
+    .footer {
+      text-align: center;
+      margin-top: 2rem;
+      font-size: 0.78rem;
+      color: var(--color-text-muted);
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 480px) {
+      body { padding: 1rem 0.75rem 3rem; }
+      .upload-section,
+      .progress-section,
+      .result-section { padding: 1.5rem 1.25rem; }
+      .upload-zone { padding: 2.25rem 1.25rem; }
+      .section-divider { margin: 0 1.25rem; }
+      .result-body { padding: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-badge">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/>
+      </svg>
+      AI 기반 요약
+    </div>
+    <h1>PDF 요약 <span>AI</span></h1>
+    <p>PDF 파일을 업로드하면 AI가 한국어로 요약해드립니다</p>
+  </header>
+
+  <!-- MAIN CARD -->
+  <main class="card" id="mainCard">
+
+    <!-- API KEY SECTION -->
+    <div class="api-key-section" id="apiKeySection">
+      <div class="api-key-row">
+        <span class="api-key-label">Groq API 키</span>
+        <input type="password" id="apiKeyInput" class="api-key-input" placeholder="gsk_..." autocomplete="off" />
+        <button class="api-key-save" id="apiKeySaveBtn" type="button">저장</button>
+      </div>
+      <div class="api-key-status" id="apiKeyStatus">✓ API 키가 저장되었습니다</div>
+    </div>
+
+    <!-- FILE PROTOCOL WARNING -->
+    <div class="file-protocol-banner" id="fileProtocolBanner">
+      ⚠️ <strong>로컬 파일로 열림:</strong> AI 요약 기능을 사용하려면 로컬 서버가 필요합니다.<br>
+      터미널에서 실행 → <code>python3 -m http.server 8080</code><br>
+      그 다음 브라우저에서 → <code>http://localhost:8080/index_pdf.html</code>
+    </div>
+
+    <!-- UPLOAD SECTION -->
+    <section class="upload-section" id="uploadSection" aria-label="PDF 파일 업로드">
+      <div
+        class="upload-zone"
+        id="uploadZone"
+        role="region"
+        aria-label="파일 드래그 앤 드롭 영역"
+      >
+        <input
+          type="file"
+          id="fileInput"
+          accept=".pdf,application/pdf"
+          aria-label="PDF 파일 선택"
+          tabindex="0"
+        />
+        <div class="upload-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <p class="upload-title">PDF 파일을 드래그하거나 선택하세요</p>
+        <p class="upload-subtitle">최대 20MB · 최대 30페이지 처리</p>
+        <span class="upload-btn-label" aria-hidden="true">파일 선택</span>
+        <p class="upload-hint">PDF 파일만 지원됩니다</p>
+      </div>
+    </section>
+
+    <!-- PROGRESS SECTION -->
+    <section class="progress-section" id="progressSection" aria-live="polite" aria-label="처리 진행 상태">
+      <div class="file-info">
+        <div class="file-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+        </div>
+        <div class="file-details">
+          <div class="file-name" id="displayFileName">파일명.pdf</div>
+          <div class="file-size" id="displayFileSize">0 KB</div>
+        </div>
+      </div>
+
+      <div class="status-block" id="statusBlock">
+        <div class="status-label">
+          <span class="spinner active" id="statusSpinner" aria-hidden="true"></span>
+          <span id="statusText">처리 중...</span>
+        </div>
+        <div class="progress-bar-wrap" id="progressBarWrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <span class="progress-text" id="progressText"></span>
+      </div>
+
+      <div class="error-block hidden" id="errorBlock" role="alert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span id="errorText">오류 메시지</span>
+      </div>
+
+      <div class="result-actions" id="retryFromProgress" style="display:none; margin-top:1rem;">
+        <button class="btn btn-primary" id="retryBtn" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="1 4 1 10 7 10"/>
+            <path d="M3.51 15a9 9 0 1 0 .49-4.62"/>
+          </svg>
+          다시 시도
+        </button>
+      </div>
+    </section>
+
+    <!-- DIVIDER (shown when result visible) -->
+    <div class="section-divider" id="sectionDivider" style="display:none;" aria-hidden="true"></div>
+
+    <!-- RESULT SECTION -->
+    <section class="result-section" id="resultSection" aria-label="AI 요약 결과">
+      <div class="result-header">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        <h2>AI 요약 결과</h2>
+      </div>
+
+      <div class="result-body" id="resultBody" aria-live="polite"></div>
+
+      <div class="result-actions" id="resultActions" style="display:none;">
+        <button class="btn btn-primary" id="resetBtn" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <polyline points="19 12 12 5 5 12"/>
+          </svg>
+          다른 파일 처리하기
+        </button>
+        <button class="btn btn-outline" id="copyBtn" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          텍스트 복사
+        </button>
+      </div>
+    </section>
+
+  </main><!-- /.card -->
+
+  <footer class="footer">
+    <p>PDF.js · OpenRouter DeepSeek · 브라우저에서 직접 실행됩니다</p>
+  </footer>
+
+</div><!-- /.container -->
+
+<script>
+/* =========================================================
+   1. PDF.js 초기화
+   ========================================================= */
+function initPdfJs() {
+  if (typeof pdfjsLib === 'undefined') {
+    // PDF.js CDN 로드 실패 — DOMContentLoaded 이후에 init()이 호출되므로 DOM은 이미 준비됨
+    const zone = document.getElementById('uploadZone');
+    if (zone) {
+      zone.style.pointerEvents = 'none';
+      zone.style.opacity = '0.5';
+    }
+    const hint = document.querySelector('.upload-hint');
+    if (hint) {
+      hint.style.color = 'var(--color-error)';
+      hint.textContent = 'PDF.js 라이브러리를 로드할 수 없습니다. 인터넷 연결을 확인하고 페이지를 새로고침해 주세요.';
+    }
+    return false;
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  return true;
+}
+
+const PDF_CONFIG = {
+  MAX_FILE_SIZE_BYTES: 20 * 1024 * 1024,
+  MAX_PAGES_LIMIT: 30,
+  LARGE_PDF_THRESHOLD: 50,
+};
+
+async function extractTextFromPDF(file, onProgress = null) {
+  validateFile(file);
+  if (typeof pdfjsLib === 'undefined')
+    throw new Error('PDF.js 라이브러리가 로드되지 않았습니다. 인터넷 연결을 확인해주세요.');
+  const arrayBuffer = await readFileAsArrayBuffer(file);
+  let pdfDoc;
+  try {
+    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    pdfDoc = await loadingTask.promise;
+  } catch (err) {
+    throw new Error('PDF 파일을 열 수 없습니다. 손상되었거나 암호화된 파일일 수 있습니다.');
+  }
+  const totalPages = pdfDoc.numPages;
+  const isLargePdf = totalPages > PDF_CONFIG.LARGE_PDF_THRESHOLD;
+  const pagesToProcess = isLargePdf ? PDF_CONFIG.MAX_PAGES_LIMIT : totalPages;
+  const pageTexts = [];
+  for (let pageNum = 1; pageNum <= pagesToProcess; pageNum++) {
+    try {
+      const page = await pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      const text = textContent.items
+        .map(item => ('str' in item ? (item.hasEOL ? item.str + '\n' : item.str) : ''))
+        .join('');
+      pageTexts.push(text.trim() ? `[${pageNum}페이지]\n${text.trim()}` : '');
+    } catch { pageTexts.push(''); }
+    if (typeof onProgress === 'function') onProgress(pageNum, pagesToProcess);
+  }
+  const fullText = pageTexts.filter(Boolean).join('\n\n');
+  if (!fullText)
+    throw new Error('PDF에서 텍스트를 추출할 수 없습니다. 이미지로만 구성된 스캔 PDF이거나 텍스트 레이어가 없는 파일입니다.');
+  return fullText + (isLargePdf
+    ? `\n\n※ 원본 PDF는 총 ${totalPages}페이지이며, 앞 ${pagesToProcess}페이지만 추출되었습니다.`
+    : '');
+}
+
+function validateFile(file) {
+  if (!file) throw new Error('파일이 선택되지 않았습니다.');
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  if (!isPdf) throw new Error(`PDF 파일만 업로드 가능합니다. (선택된 파일: ${file.name})`);
+  if (file.size > PDF_CONFIG.MAX_FILE_SIZE_BYTES)
+    throw new Error(`파일 크기가 20MB를 초과합니다. (현재: ${(file.size / 1024 / 1024).toFixed(1)}MB)`);
+  if (file.size === 0) throw new Error('파일이 비어 있습니다.');
+}
+
+function readFileAsArrayBuffer(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result);
+    reader.onerror = () => reject(new Error('파일을 읽는 중 오류가 발생했습니다.'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+/* =========================================================
+   2. LLM 통합
+   ========================================================= */
+const OPENROUTER_CONFIG = {
+  get apiKey() { return localStorage.getItem('groq_api_key') || ''; },
+  endpoint: "https://api.groq.com/openai/v1/chat/completions",
+  model: "llama-3.3-70b-versatile",
+};
+const MAX_CHARS = 10000;
+
+function truncateText(text) {
+  const trimmed = text.trim();
+  if (trimmed.length <= MAX_CHARS) return trimmed;
+  return trimmed.slice(0, MAX_CHARS) + "\n\n[문서가 너무 길어 앞부분만 요약합니다.]";
+}
+
+function httpErrorMessage(status) {
+  const map = {
+    401: "API 키가 올바르지 않습니다. Google AI Studio에서 키를 확인해 주세요.",
+    403: "API 키 권한이 없습니다.",
+    429: "RATE_LIMIT",
+    500: "Gemini 서버 오류입니다. 잠시 후 다시 시도해 주세요.",
+    502: "Gemini 서버 오류입니다. 잠시 후 다시 시도해 주세요.",
+    503: "Gemini 서버가 일시적으로 사용 불가합니다.",
+  };
+  return map[status] || `API 오류가 발생했습니다. (HTTP ${status})`;
+}
+
+async function summarizeText(text, { onChunk, onComplete, onError } = {}) {
+  if (!text || !text.trim()) {
+    onError?.(new Error("요약할 텍스트가 비어 있습니다.")); return;
+  }
+  if (!OPENROUTER_CONFIG.apiKey) {
+    onError?.(new Error("Groq API 키를 입력하고 저장 버튼을 눌러주세요.")); return;
+  }
+  const truncated = truncateText(text);
+  let response;
+  try {
+    response = await fetch(OPENROUTER_CONFIG.endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${OPENROUTER_CONFIG.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: OPENROUTER_CONFIG.model,
+        messages: [
+          {
+            role: "system",
+            content: "당신은 PDF 문서 요약 전문가입니다. 한국어로 명확하고 구조화된 요약을 제공합니다. 원문에 없는 내용을 추가하거나 과장하지 마십시오."
+          },
+          {
+            role: "user",
+            content: `다음 PDF 문서 내용을 아래 구조에 맞춰 한국어로 요약해 주세요.\n\n## 요약 구조\n1. **핵심 내용** (2~3문장)\n2. **주요 포인트** (불릿 포인트 5개 이내)\n3. **결론 및 시사점**\n\n---\n${truncated}`
+          }
+        ],
+        stream: true,
+        temperature: 0.4,
+        max_tokens: 1500,
+      }),
+    });
+  } catch (err) {
+    const isFileProtocol = location.protocol === 'file:';
+    const msg = isFileProtocol
+      ? 'file:// 프로토콜에서는 API 호출이 차단됩니다.\n\n터미널에서 아래 명령어를 실행 후 표시되는 주소로 접속하세요:\n\npython3 -m http.server 8080\n\n→ http://localhost:8080/index_pdf.html'
+      : `네트워크 오류: ${err.message}`;
+    onError?.(new Error(msg)); return;
+  }
+  if (!response.ok) {
+    if (response.status === 429) {
+      onError?.(new Error('분당 요청 한도(15회)를 초과했습니다. 1분 후 "다시 시도" 버튼을 눌러주세요.')); return;
+    }
+    onError?.(new Error(httpErrorMessage(response.status))); return;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "", fullText = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const dataStr = trimmed.slice(5).trim();
+        if (dataStr === "[DONE]") { onComplete?.(fullText); return; }
+        let parsed;
+        try { parsed = JSON.parse(dataStr); } catch { continue; }
+        const delta = parsed?.choices?.[0]?.delta?.content;
+        if (typeof delta === "string" && delta.length > 0) {
+          fullText += delta;
+          onChunk?.(delta);
+        }
+        const finishReason = parsed?.choices?.[0]?.finish_reason;
+        // finishReason이 실제 null(JSON null)이거나 문자열 "null"이면 아직 완료 아님
+        if (finishReason !== null && finishReason !== undefined && finishReason !== "null" && finishReason !== "") {
+          onComplete?.(fullText); return;
+        }
+      }
+    }
+    onComplete?.(fullText);
+  } catch (err) {
+    onError?.(new Error(`스트리밍 중 오류가 발생했습니다: ${err.message}`));
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/* =========================================================
+   3. 마크다운 렌더링
+   ========================================================= */
+function renderMarkdown(md) {
+  if (!md) return '';
+
+  // Escape HTML first to prevent XSS from PDF content injected into innerHTML
+  let html = md
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  // Collapse 3+ consecutive blank lines into 2 to avoid excessive whitespace
+  html = html.replace(/\n{3,}/g, '\n\n');
+
+  // Horizontal rule (--- on its own line)
+  html = html.replace(/^---+\s*$/gm, '<hr>');
+
+  // ## Heading 2
+  html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+
+  // ### Heading 3
+  html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+
+  // **bold**
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+  // *italic* — only match single asterisk not followed by another asterisk
+  html = html.replace(/\*(?!\*)(.+?)(?<!\*)\*/g, '<em>$1</em>');
+
+  // Process line by line for list grouping
+  const lines = html.split('\n');
+  const result = [];
+  let inUl = false;
+  let inOl = false;
+  let consecutiveBlanks = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    const ulMatch = trimmed.match(/^[-] (.+)$/);
+    const olMatch = trimmed.match(/^\d+\. (.+)$/);
+
+    if (ulMatch) {
+      consecutiveBlanks = 0;
+      if (!inUl) { result.push('<ul>'); inUl = true; }
+      if (inOl) { result.push('</ol>'); inOl = false; }
+      result.push(`<li>${ulMatch[1]}</li>`);
+    } else if (olMatch) {
+      consecutiveBlanks = 0;
+      if (!inOl) { result.push('<ol>'); inOl = true; }
+      if (inUl) { result.push('</ul>'); inUl = false; }
+      result.push(`<li>${olMatch[1]}</li>`);
+    } else {
+      if (inUl) { result.push('</ul>'); inUl = false; }
+      if (inOl) { result.push('</ol>'); inOl = false; }
+
+      if (trimmed === '') {
+        // Emit at most one <br> per blank-line group
+        consecutiveBlanks++;
+        if (consecutiveBlanks === 1) result.push('<br>');
+      } else if (trimmed === '<hr>') {
+        consecutiveBlanks = 0;
+        result.push('<hr>');
+      } else if (trimmed.startsWith('<h2>') || trimmed.startsWith('<h3>')) {
+        consecutiveBlanks = 0;
+        result.push(trimmed);
+      } else {
+        consecutiveBlanks = 0;
+        result.push(`<p>${trimmed}</p>`);
+      }
+    }
+  }
+  if (inUl) result.push('</ul>');
+  if (inOl) result.push('</ol>');
+
+  return result.join('\n');
+}
+
+/* =========================================================
+   4. UI 상태 관리
+   ========================================================= */
+const ui = {
+  uploadSection:    document.getElementById('uploadSection'),
+  progressSection:  document.getElementById('progressSection'),
+  resultSection:    document.getElementById('resultSection'),
+  sectionDivider:   document.getElementById('sectionDivider'),
+  uploadZone:       document.getElementById('uploadZone'),
+  fileInput:        document.getElementById('fileInput'),
+  displayFileName:  document.getElementById('displayFileName'),
+  displayFileSize:  document.getElementById('displayFileSize'),
+  statusSpinner:    document.getElementById('statusSpinner'),
+  statusText:       document.getElementById('statusText'),
+  progressBar:      document.getElementById('progressBar'),
+  progressBarWrap:  document.getElementById('progressBarWrap'),
+  progressText:     document.getElementById('progressText'),
+  errorBlock:       document.getElementById('errorBlock'),
+  errorText:        document.getElementById('errorText'),
+  retryFromProgress:document.getElementById('retryFromProgress'),
+  retryBtn:         document.getElementById('retryBtn'),
+  resultBody:       document.getElementById('resultBody'),
+  resultActions:    document.getElementById('resultActions'),
+  resetBtn:         document.getElementById('resetBtn'),
+  copyBtn:          document.getElementById('copyBtn'),
+};
+
+let rawSummaryText = '';
+
+function showUploadOnly() {
+  ui.uploadSection.style.display = '';
+  ui.progressSection.style.display = 'none';
+  ui.resultSection.style.display = 'none';
+  ui.sectionDivider.style.display = 'none';
+  ui.fileInput.value = '';
+  rawSummaryText = '';
+}
+
+function showProgress() {
+  ui.uploadSection.style.display = 'none';
+  ui.progressSection.style.display = 'block';
+  ui.resultSection.style.display = 'none';
+  ui.sectionDivider.style.display = 'none';
+  ui.errorBlock.classList.add('hidden');
+  ui.retryFromProgress.style.display = 'none';
+}
+
+function showResult() {
+  ui.sectionDivider.style.display = 'block';
+  ui.resultSection.style.display = 'block';
+}
+
+function setProgress(current, total) {
+  const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+  ui.progressBar.style.width = pct + '%';
+  ui.progressBarWrap.setAttribute('aria-valuenow', pct);
+  ui.progressText.textContent = `${current} / ${total} 페이지 처리 중`;
+  ui.statusText.textContent = '텍스트 추출 중...';
+  ui.statusSpinner.classList.add('active');
+}
+
+function setAISummaryStatus() {
+  ui.progressBar.style.width = '100%';
+  ui.progressBarWrap.setAttribute('aria-valuenow', 100);
+  ui.progressText.textContent = '텍스트 추출 완료 — AI 요약 시작';
+  ui.statusText.textContent = 'AI가 요약하는 중...';
+  ui.statusSpinner.classList.add('active');
+}
+
+function setDoneStatus() {
+  ui.statusText.textContent = '요약 완료';
+  ui.statusSpinner.classList.remove('active');
+  ui.progressText.textContent = '';
+}
+
+function showError(msg) {
+  ui.errorBlock.classList.remove('hidden');
+  ui.errorText.textContent = msg;
+  ui.statusSpinner.classList.remove('active');
+  ui.statusText.textContent = '오류 발생';
+  ui.retryFromProgress.style.display = '';
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+/* =========================================================
+   5. 메인 처리 흐름
+   ========================================================= */
+async function processFile(file) {
+  // Show progress panel
+  showProgress();
+  ui.displayFileName.textContent = file.name;
+  ui.displayFileSize.textContent = formatFileSize(file.size);
+
+  let extractedText;
+
+  // Step 1: Extract PDF text
+  try {
+    extractedText = await extractTextFromPDF(file, (current, total) => {
+      setProgress(current, total);
+    });
+  } catch (err) {
+    showError(err.message);
+    return;
+  }
+
+  // Step 2: AI summarization
+  setAISummaryStatus();
+  showResult();
+
+  ui.resultBody.classList.add('streaming-cursor');
+  ui.resultBody.innerHTML = '';
+  rawSummaryText = '';
+
+  let streamBuffer = '';
+
+  await summarizeText(extractedText, {
+    onChunk(delta) {
+      streamBuffer += delta;
+      rawSummaryText += delta;
+      // Render incrementally
+      ui.resultBody.innerHTML = renderMarkdown(streamBuffer);
+      ui.resultBody.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    },
+    onComplete(full) {
+      rawSummaryText = full;
+      ui.resultBody.classList.remove('streaming-cursor');
+      ui.resultBody.innerHTML = renderMarkdown(full);
+      ui.resultActions.style.display = '';
+      setDoneStatus();
+    },
+    onError(err) {
+      ui.resultBody.classList.remove('streaming-cursor');
+      showError(err.message);
+      // Keep result section visible but show error in progress
+      if (!streamBuffer) {
+        // Nothing was streamed — hide result section
+        ui.resultSection.style.display = 'none';
+        ui.sectionDivider.style.display = 'none';
+      } else {
+        // Partial result — finalize what we have
+        ui.resultBody.innerHTML = renderMarkdown(streamBuffer) +
+          '<p style="color:var(--color-error);margin-top:1rem;font-size:0.85rem;">⚠️ 스트리밍이 중단되었습니다.</p>';
+        ui.resultActions.style.display = '';
+      }
+    },
+  });
+}
+
+/* =========================================================
+   6. 이벤트 리스너
+   ========================================================= */
+function init() {
+  if (!initPdfJs()) return; // PDF.js 로드 실패 시 이벤트 등록 중단
+
+  // API 키 UI 초기화
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  const apiKeySaveBtn = document.getElementById('apiKeySaveBtn');
+  const apiKeyStatus = document.getElementById('apiKeyStatus');
+  const savedKey = localStorage.getItem('groq_api_key') || '';
+  if (savedKey) {
+    apiKeyInput.value = savedKey;
+    apiKeyStatus.style.display = 'block';
+  }
+  apiKeySaveBtn.addEventListener('click', () => {
+    const key = apiKeyInput.value.trim();
+    if (!key) return;
+    localStorage.setItem('groq_api_key', key);
+    apiKeyStatus.style.display = 'block';
+    setTimeout(() => { apiKeyStatus.style.display = 'none'; }, 3000);
+  });
+
+  // file:// 프로토콜 경고 배너 표시
+  if (location.protocol === 'file:') {
+    const banner = document.getElementById('fileProtocolBanner');
+    if (banner) banner.style.display = 'block';
+  }
+
+  // File input change
+  ui.fileInput.addEventListener('change', e => {
+    const file = e.target.files?.[0];
+    if (file) processFile(file);
+  });
+
+  // Drag & drop
+  const zone = ui.uploadZone;
+
+  zone.addEventListener('dragenter', e => {
+    e.preventDefault();
+    zone.classList.add('drag-over');
+  });
+
+  zone.addEventListener('dragover', e => {
+    e.preventDefault();
+    zone.classList.add('drag-over');
+  });
+
+  zone.addEventListener('dragleave', e => {
+    // Only remove if leaving the zone entirely
+    if (!zone.contains(e.relatedTarget)) {
+      zone.classList.remove('drag-over');
+    }
+  });
+
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) processFile(file);
+  });
+
+  // Reset button
+  ui.resetBtn.addEventListener('click', () => {
+    showUploadOnly();
+  });
+
+  // Retry button
+  ui.retryBtn.addEventListener('click', () => {
+    showUploadOnly();
+  });
+
+  // Copy button
+  ui.copyBtn.addEventListener('click', async () => {
+    if (!rawSummaryText) return;
+    try {
+      await navigator.clipboard.writeText(rawSummaryText);
+      const orig = ui.copyBtn.innerHTML;
+      ui.copyBtn.innerHTML = `
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        복사 완료!`;
+      setTimeout(() => { ui.copyBtn.innerHTML = orig; }, 2000);
+    } catch {
+      // Fallback for file:// protocol
+      const ta = document.createElement('textarea');
+      ta.value = rawSummaryText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+
+<script
+  src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
+  onerror="console.error('PDF.js CDN 로드 실패'); document.querySelector('.upload-hint') && (document.querySelector('.upload-hint').style.color='var(--color-error)', document.querySelector('.upload-hint').textContent='PDF.js 라이브러리를 로드할 수 없습니다. 인터넷 연결을 확인하고 페이지를 새로고침해 주세요.');"
+></script>
+</body>
+</html>

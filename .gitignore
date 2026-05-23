@@ -1,0 +1,4 @@
+.env
+summarize.js
+*.log
+.DS_Store
